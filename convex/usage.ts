@@ -14,7 +14,8 @@ export const logUsage = internalMutation({
       v.literal("yatra-ai"),
       v.literal("rootcause-ai"),
       v.literal("pcmace-ai"),
-      v.literal("doubtmail-ai")
+      v.literal("doubtmail-ai"),
+      v.literal("forgeflow-claude")
     ),
     feature: v.optional(v.string()),
     model: v.string(),
@@ -45,7 +46,8 @@ export const getUsageRecords = query({
         v.literal("yatra-ai"),
         v.literal("rootcause-ai"),
         v.literal("pcmace-ai"),
-        v.literal("doubtmail-ai")
+        v.literal("doubtmail-ai"),
+        v.literal("forgeflow-claude")
       )
     ),
     limit: v.optional(v.number()),
@@ -127,7 +129,8 @@ export const getTokenCostAggregates = query({
         v.literal("yatra-ai"),
         v.literal("rootcause-ai"),
         v.literal("pcmace-ai"),
-        v.literal("doubtmail-ai")
+        v.literal("doubtmail-ai"),
+        v.literal("forgeflow-claude")
       )
     ),
     model: v.optional(v.string()),

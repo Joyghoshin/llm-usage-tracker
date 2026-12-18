@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 
 const http = httpRouter();
 
-const VALID_APPS = ["yatra-ai-next", "digital-twin", "skybot", "dalal-street-ai", "yatra-ai", "rootcause-ai", "pcmace-ai", "doubtmail-ai"] as const;
+const VALID_APPS = ["yatra-ai-next", "digital-twin", "skybot", "dalal-street-ai", "yatra-ai", "rootcause-ai", "pcmace-ai", "doubtmail-ai", "forgeflow-claude"] as const;
 
 const JUDGE_MODEL = "nvidia/nemotron-3-super-120b-a12b";
 
@@ -350,6 +350,72 @@ http.route({
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
+  }),
+});
+
+// Batched API-call events (endpoints and outside services). Apps send up to 100 events per request,
+// so a busy app costs a handful of function calls a minute instead of one per request.
+const MAX_API_EVENTS = 100;
+
+http.route({
+  path: "/logApiCalls",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const json = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+    const expectedSecret = process.env.USAGE_LOG_SECRET;
+    if (!expectedSecret) return json(500, { error: "Server misconfigured: USAGE_LOG_SECRET not set" });
+    if (request.headers.get("x-usage-secret") !== expectedSecret) return json(401, { error: "Unauthorized" });
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return json(400, { error: "Invalid JSON body" });
+    }
+    const b = body as Record<string, unknown>;
+    if (typeof b.appName !== "string" || !(VALID_APPS as readonly string[]).includes(b.appName)) {
+      return json(400, { error: `appName must be one of: ${VALID_APPS.join(", ")}` });
+    }
+    if (!Array.isArray(b.events) || b.events.length === 0 || b.events.length > MAX_API_EVENTS) {
+      return json(400, { error: `events must be an array of 1 to ${MAX_API_EVENTS} items` });
+    }
+
+    const events = [];
+    for (const raw of b.events) {
+      const e = raw as Record<string, unknown>;
+      if (
+        (e.kind !== "endpoint" && e.kind !== "external") ||
+        typeof e.service !== "string" ||
+        typeof e.operation !== "string" ||
+        typeof e.latencyMs !== "number" ||
+        !Number.isFinite(e.latencyMs) ||
+        typeof e.success !== "boolean"
+      ) {
+        return json(400, { error: "each event needs kind (endpoint|external), service, operation, latencyMs, success" });
+      }
+      events.push({
+        kind: e.kind as "endpoint" | "external",
+        service: e.service.slice(0, 60),
+        operation: e.operation.slice(0, 160),
+        status: typeof e.status === "number" && Number.isFinite(e.status) ? e.status : undefined,
+        latencyMs: Math.max(0, e.latencyMs),
+        success: e.success,
+        errorMessage: typeof e.errorMessage === "string" ? e.errorMessage.slice(0, 300) : undefined,
+        createdAt: typeof e.createdAt === "number" && Number.isFinite(e.createdAt) ? e.createdAt : undefined,
+      });
+    }
+
+    try {
+      await ctx.runMutation(internal.apiCalls.logApiCalls, {
+        appName: b.appName as typeof VALID_APPS[number],
+        events,
+      });
+    } catch (err) {
+      return json(500, { error: err instanceof Error ? err.message : "Failed to log API calls" });
+    }
+    return json(200, { ok: true, logged: events.length });
   }),
 });
 

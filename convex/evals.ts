@@ -9,7 +9,8 @@ const APP_NAMES = v.union(
   v.literal("yatra-ai"),
   v.literal("rootcause-ai"),
   v.literal("pcmace-ai"),
-  v.literal("doubtmail-ai")
+  v.literal("doubtmail-ai"),
+  v.literal("forgeflow-claude")
 );
 
 // Records a single eval. Only caller is http.ts's /logEval action, which
