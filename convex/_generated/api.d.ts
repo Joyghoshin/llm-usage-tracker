@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as apiCalls from "../apiCalls.js";
 import type * as evals from "../evals.js";
 import type * as http from "../http.js";
 import type * as usage from "../usage.js";
@@ -19,6 +20,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  apiCalls: typeof apiCalls;
   evals: typeof evals;
   http: typeof http;
   usage: typeof usage;
